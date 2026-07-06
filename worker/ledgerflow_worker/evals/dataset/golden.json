@@ -1,0 +1,179 @@
+[
+  {
+    "id": "acme-001",
+    "input_text": "ACME Supplies Ltd\nInvoice Number: INV-2026-0182\nInvoice Date: 2026-07-01\nDue Date: 2026-08-01\nOffice paper, pens and printer toner\nTotal Due: EUR 1,240.50",
+    "expected": {
+      "vendor": "ACME Supplies Ltd",
+      "invoice_number": "INV-2026-0182",
+      "amount": 1240.5,
+      "currency": "EUR",
+      "invoice_date": "2026-07-01",
+      "due_date": "2026-08-01"
+    },
+    "expected_classification": { "category": "Office Supplies", "cost_type": "OPEX" },
+    "expected_vendor_rule_vendor": "ACME Supplies Ltd",
+    "review_status": "approved"
+  },
+  {
+    "id": "acme-002",
+    "input_text": "ACME Supplies Ltd\nInvoice Number: INV-2026-0190\nInvoice Date: 2026-07-10\nDue Date: 2026-08-10\nStationery and desk organisers\nTotal Due: EUR 640.00",
+    "expected": {
+      "vendor": "ACME Supplies Ltd",
+      "invoice_number": "INV-2026-0190",
+      "amount": 640.0,
+      "currency": "EUR",
+      "invoice_date": "2026-07-10",
+      "due_date": "2026-08-10"
+    },
+    "expected_classification": { "category": "Office Supplies", "cost_type": "OPEX" },
+    "expected_vendor_rule_vendor": "ACME Supplies Ltd",
+    "review_status": "approved"
+  },
+  {
+    "id": "aws-001",
+    "input_text": "Amazon Web Services\nInvoice Number: AWS-2026-4471\nInvoice Date: 2026-06-30\nDue Date: 2026-07-15\nCloud compute and storage usage\nTotal Due: USD 3,890.00",
+    "expected": {
+      "vendor": "Amazon Web Services",
+      "invoice_number": "AWS-2026-4471",
+      "amount": 3890.0,
+      "currency": "USD",
+      "invoice_date": "2026-06-30",
+      "due_date": "2026-07-15"
+    },
+    "expected_classification": { "category": "Cloud Infrastructure", "cost_type": "OPEX" },
+    "expected_vendor_rule_vendor": "Amazon Web Services",
+    "review_status": "approved"
+  },
+  {
+    "id": "aws-002",
+    "input_text": "Amazon Web Services\nInvoice Number: AWS-2026-4520\nInvoice Date: 2026-07-31\nDue Date: 2026-08-15\nCloud hosting monthly usage\nTotal Due: USD 4,120.00",
+    "expected": {
+      "vendor": "Amazon Web Services",
+      "invoice_number": "AWS-2026-4520",
+      "amount": 4120.0,
+      "currency": "USD",
+      "invoice_date": "2026-07-31",
+      "due_date": "2026-08-15"
+    },
+    "expected_classification": { "category": "Cloud Infrastructure", "cost_type": "OPEX" },
+    "expected_vendor_rule_vendor": "Amazon Web Services",
+    "review_status": "approved"
+  },
+  {
+    "id": "github-001",
+    "input_text": "GitHub\nInvoice Number: GH-2026-99123\nInvoice Date: 2026-06-01\nDue Date: 2026-06-15\nGitHub Team monthly subscription\nTotal Due: USD 210.00",
+    "expected": {
+      "vendor": "GitHub",
+      "invoice_number": "GH-2026-99123",
+      "amount": 210.0,
+      "currency": "USD",
+      "invoice_date": "2026-06-01",
+      "due_date": "2026-06-15"
+    },
+    "expected_classification": { "category": "Software Subscription", "cost_type": "OPEX" },
+    "expected_vendor_rule_vendor": "GitHub",
+    "review_status": "approved"
+  },
+  {
+    "id": "contoso-001",
+    "input_text": "Contoso Consulting\nInvoice Number: CC-2026-0007\nInvoice Date: 2026-05-20\nDue Date: 2026-06-20\nAdvisory and consulting services\nTotal Due: EUR 8,500.00",
+    "expected": {
+      "vendor": "Contoso Consulting",
+      "invoice_number": "CC-2026-0007",
+      "amount": 8500.0,
+      "currency": "EUR",
+      "invoice_date": "2026-05-20",
+      "due_date": "2026-06-20"
+    },
+    "expected_classification": { "category": "Professional Services", "cost_type": "OPEX" },
+    "expected_vendor_rule_vendor": "Contoso Consulting",
+    "review_status": "approved"
+  },
+  {
+    "id": "dell-001",
+    "input_text": "Dell Technologies\nBusiness laptop hardware and equipment purchase\nInvoice Number: DELL-2026-7781\nInvoice Date: 2026-06-05\nDue Date: 2026-07-05\nTotal Due: EUR 2,500.00",
+    "expected": {
+      "vendor": "Dell Technologies",
+      "invoice_number": "DELL-2026-7781",
+      "amount": 2500.0,
+      "currency": "EUR",
+      "invoice_date": "2026-06-05",
+      "due_date": "2026-07-05"
+    },
+    "expected_classification": { "category": "IT Hardware", "cost_type": "CAPEX" },
+    "expected_policy_title": "IT hardware capitalisation",
+    "review_status": "approved"
+  },
+  {
+    "id": "travel-001",
+    "input_text": "SkyHigh Travel\nBusiness travel: flight and hotel accommodation\nInvoice Number: TRV-2026-3310\nInvoice Date: 2026-04-10\nDue Date: 2026-05-10\nTotal Due: EUR 950.00",
+    "expected": {
+      "vendor": "SkyHigh Travel",
+      "invoice_number": "TRV-2026-3310",
+      "amount": 950.0,
+      "currency": "EUR",
+      "invoice_date": "2026-04-10",
+      "due_date": "2026-05-10"
+    },
+    "expected_classification": { "category": "Travel & Entertainment", "cost_type": "OPEX" },
+    "expected_policy_title": "Travel and entertainment",
+    "review_status": "approved"
+  },
+  {
+    "id": "globex-001",
+    "input_text": "Globex Materials\nSteel and raw materials inventory purchased for resale\nInvoice Number: GLX-2026-1002\nInvoice Date: 2026-03-01\nDue Date: 2026-04-01\nTotal Due: EUR 12,000.00",
+    "expected": {
+      "vendor": "Globex Materials",
+      "invoice_number": "GLX-2026-1002",
+      "amount": 12000.0,
+      "currency": "EUR",
+      "invoice_date": "2026-03-01",
+      "due_date": "2026-04-01"
+    },
+    "expected_classification": { "category": "Inventory / COGS", "cost_type": "COGS" },
+    "expected_policy_title": "Cost of goods sold",
+    "review_status": "approved"
+  },
+  {
+    "id": "acme-dup-001",
+    "input_text": "ACME Supplies Ltd\nInvoice Number: INV-2026-0182\nInvoice Date: 2026-07-01\nDue Date: 2026-08-01\nOffice paper, pens and printer toner\nTotal Due: EUR 1,240.50",
+    "expected": {
+      "vendor": "ACME Supplies Ltd",
+      "invoice_number": "INV-2026-0182",
+      "amount": 1240.5,
+      "currency": "EUR",
+      "invoice_date": "2026-07-01",
+      "due_date": "2026-08-01"
+    },
+    "expected_classification": { "category": "Office Supplies", "cost_type": "OPEX" },
+    "expected_vendor_rule_vendor": "ACME Supplies Ltd",
+    "expected_needs_review": true,
+    "review_status": "rejected"
+  },
+  {
+    "id": "unknown-001",
+    "input_text": "Zeta Trading GmbH\nInvoice Number: ZT-2026-55\nInvoice Date: 2026-02-14\nDue Date: 2026-03-14\nMiscellaneous goods\nTotal Due: EUR 300.00",
+    "expected": {
+      "vendor": "Zeta Trading GmbH",
+      "invoice_number": "ZT-2026-55",
+      "amount": 300.0,
+      "currency": "EUR",
+      "invoice_date": "2026-02-14",
+      "due_date": "2026-03-14"
+    },
+    "expected_classification": {},
+    "expected_needs_review": true,
+    "review_status": "unreviewed"
+  },
+  {
+    "id": "garbled-001",
+    "input_text": "scanned receipt\nthank you for your purchase\namount not legible",
+    "expected": {
+      "invoice_number": null,
+      "amount": null
+    },
+    "expected_classification": {},
+    "expected_needs_review": true,
+    "review_status": "unreviewed"
+  }
+]
