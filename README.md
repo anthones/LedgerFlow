@@ -1,154 +1,208 @@
 # LedgerFlow AI
 
-**An invoice / document intelligence copilot for small ERP & accounting teams.**
+**A production-style invoice and document intelligence copilot for small ERP and accounting teams.**
 
-Upload invoices, receipts or POs → the system parses them, extracts **typed,
-validated** structured data with a **confidence score**, and routes low-confidence
-or policy-violating documents to a **human review** step before anything is
-finalized. The goal is not to replace accountants — it's to reduce repetitive
-document triage while keeping risky decisions reviewable and auditable.
+LedgerFlow turns uploaded invoices, receipts, and purchase orders into validated accounting recommendations:
 
-> **Status: MVP 1 + 2 + 3** — Upload → parse → structured extraction → confidence/validation →
-> **RAG retrieval + classification** → human review, plus an **evaluation harness + dashboard**
-> that scores accuracy / cost / latency across model & prompt versions.
+```text
+PDF / image
+→ parse
+→ typed LLM extraction
+→ validation + confidence scoring
+→ RAG evidence retrieval
+→ classification + duplicate-risk detection
+→ human approval / edit / rejection
+```
+
+The goal is not to replace accountants. The goal is to reduce repetitive document triage while keeping uncertain or risky decisions reviewable, auditable, and measurable.
 
 ---
 
-## Architecture
+## Status
 
-The system is split along a deliberate production boundary: a **TypeScript
-product layer** and a **Python AI worker**, connected only through Postgres (a
-`jobs` table) and object storage. Neither side reaches into the other's runtime.
+**Portfolio MVP implemented**
 
-```
-┌─────────────────────┐        ┌──────────────────────┐
-│  Next.js (web)      │        │  Python worker       │
-│  dashboard + API    │        │  parse → extract     │
-│  upload / review UI │        │  validate → confidence│
-└─────────┬───────────┘        └──────────┬───────────┘
-          │  INSERT job + file            │  claim job (FOR UPDATE SKIP LOCKED)
-          ▼                               ▼
-   ┌─────────────┐   ┌──────────────┐   ┌──────────────┐
-   │  Postgres   │   │  MinIO (S3)  │   │  OpenAI /    │
-   │ + pgvector  │   │  documents   │   │  mock LLM    │
-   └─────────────┘   └──────────────┘   └──────────────┘
+Core flow:
+
+```text
+upload → parse → extract → validate → classify → review → evaluate
 ```
 
-Document lifecycle:
+Implemented capabilities include:
 
-```
-pending → processing → (extracted | needs_review | failed)
-                              │
-                              ▼
-                  human review: approve / edit / reject
-```
+* Document upload and review UI
+* PDF parsing through a lightweight, swappable parser interface
+* Structured invoice extraction with typed validation
+* Confidence scoring and `needs_review` routing
+* RAG retrieval over vendor history, policies, and similar invoices
+* Category, cost type, approver, and duplicate-risk suggestions
+* Human approval / edit / rejection workflow
+* Offline deterministic mock LLM provider
+* OpenAI provider for real model runs
+* Evaluation harness and dashboard
+* Optional Langfuse tracing
+* CI checks for worker tests, eval regression gates, and web typechecking
 
-### Tech stack
-
-| Layer            | Choice                                                            |
-| ---------------- | ----------------------------------------------------------------- |
-| Frontend / API   | Next.js 14 (App Router), React, Tailwind                          |
-| Product DB       | Postgres + `pgvector` (Drizzle ORM in the web layer)              |
-| AI worker        | Python, PyMuPDF, Pydantic v2, OpenAI SDK                          |
-| Queue (MVP 1)    | Postgres `jobs` table (`FOR UPDATE SKIP LOCKED`)                   |
-| Object storage   | MinIO (S3-compatible)                                             |
-| LLM layer        | OpenAI (`gpt-5-mini` default, escalates to `gpt-5`) + **mock**    |
-| Orchestration    | Docker Compose                                                    || Observability    | Langfuse (optional, self-guarding)                               |
-| CI               | GitHub Actions — tests + eval regression gate + web typecheck    |
 ---
 
-## Repository layout
+## Demo artifact
 
+The main portfolio artifact is the **document detail page**:
+
+```text
+/documents/[id]
 ```
-LedgerFlow/
-├── docker-compose.yml        # Postgres+pgvector, MinIO, (opt-in) web + worker
-├── db/init.sql               # schema source of truth (MVP 1)
-├── web/                      # Next.js product layer (upload, dashboard, review)
-│   └── src/
-│       ├── app/              # pages + API route handlers
-│       ├── db/               # Drizzle schema + client
-│       ├── lib/              # env, storage (S3), shared types
-│       └── components/       # UploadForm, ReviewPanel, ConfidenceBar, ...
-└── worker/                   # Python AI pipeline
-    └── ledgerflow_worker/
-        ├── parsing/          # PyMuPDF → stable text IR (swappable interface)
-        ├── llm/              # provider abstraction: mock + openai
-        ├── extraction/       # prompts, extractor (validate/retry), confidence
-        ├── embeddings/       # mock (hashed) + openai embedding providers
-        ├── classification/   # RAG classifier + policy-as-code (approver)
-        ├── evals/            # golden dataset, in-memory retriever, metrics, runner
-        ├── retrieval.py      # pgvector search + duplicate / approval lookups
-        ├── pipeline.py       # parse → extract → retrieve → classify → persist
-        └── main.py           # durable polling loop over the jobs table
+
+It is designed to show the whole AI workflow in one place:
+
+1. Original uploaded document
+2. Extracted structured JSON
+3. Per-field confidence
+4. Validation issues
+5. Retrieved evidence
+6. Classification recommendation
+7. Duplicate-risk signal
+8. Runtime metrics
+9. Human decision controls
+
+Suggested screenshot location:
+
+```text
+docs/screenshots/document-review.png
+```
+
+Once a screenshot is added, place it here:
+
+```md
+![LedgerFlow document review screen](docs/screenshots/document-review.png)
 ```
 
 ---
 
-## Prerequisites
+## What this demonstrates
 
-- Docker + Docker Compose
-- Node.js 20+
-- Python 3.11+
+LedgerFlow is intentionally built to show production AI engineering skills rather than a thin chatbot wrapper.
+
+It demonstrates:
+
+* **Document AI** — converting messy PDFs/images into structured records
+* **Schema-constrained extraction** — LLM output validated through Pydantic models
+* **RAG** — classification grounded in policies, vendor rules, and historical invoices
+* **Human-in-the-loop workflow** — uncertain or risky results require review
+* **Model abstraction** — mock and OpenAI providers behind the same interface
+* **Offline development** — deterministic local runs without API keys or token spend
+* **Evaluation discipline** — golden dataset, accuracy metrics, hallucination checks, cost, and latency
+* **Observability** — optional Langfuse traces for prompts, models, tokens, costs, and confidence
+* **Production boundary design** — TypeScript product layer + Python AI worker
 
 ---
 
 ## Quick start
 
-### 1. Bring up infrastructure (Postgres + MinIO)
+LedgerFlow runs locally with Docker, a deterministic mock LLM, and no external API key.
+
+### Prerequisites
+
+* Docker + Docker Compose
+* Node.js 20+
+* Python 3.11+
+
+---
+
+### 1. Start infrastructure
+
+From the repository root:
 
 ```bash
 cp .env.example .env
-docker compose up -d          # starts postgres, minio, creates the bucket
+docker compose up -d
 ```
 
-- Postgres: `localhost:5432` (`ledgerflow` / `ledgerflow`)
-- MinIO console: http://localhost:9001 (`minioadmin` / `minioadmin`)
+This starts:
 
-The schema in `db/init.sql` is applied automatically on first start.
+| Service             | URL / Connection        |
+| ------------------- | ----------------------- |
+| Postgres + pgvector | `localhost:5432`        |
+| MinIO API           | `localhost:9000`        |
+| MinIO console       | `http://localhost:9001` |
 
-> Already have a database from MVP 1? `db/init.sql` is idempotent — re-apply it to
-> add the MVP 2 tables:
-> `docker compose exec -T postgres psql -U ledgerflow -d ledgerflow -f /docker-entrypoint-initdb.d/00-init.sql`
+Default local credentials are defined in `.env.example`.
+
+The database schema in `db/init.sql` is applied automatically on first start.
+
+Already have an older local database?
+
+```bash
+docker compose exec -T postgres \
+  psql -U ledgerflow -d ledgerflow \
+  -f /docker-entrypoint-initdb.d/00-init.sql
+```
+
+The schema is idempotent.
+
+---
 
 ### 2. Run the Python worker
 
 ```bash
 cd worker
 cp .env.example .env
-python -m venv .venv && source .venv/bin/activate
+
+python -m venv .venv
+source .venv/bin/activate
+
 pip install -r requirements.txt
-python scripts/seed_knowledge_base.py     # MVP 2: load policies + vendor rules
+python scripts/seed_knowledge_base.py
 python -m ledgerflow_worker.main
 ```
 
-By default `LLM_PROVIDER=mock`, so the worker runs with **no API key** using
-deterministic heuristic extraction. To use OpenAI:
+By default:
 
-```bash
-# in worker/.env
+```env
+LLM_PROVIDER=mock
+```
+
+That means the worker uses deterministic heuristic extraction and classification. No OpenAI key is required.
+
+To use OpenAI instead:
+
+```env
 LLM_PROVIDER=openai
 OPENAI_API_KEY=sk-...
 ```
+
+---
 
 ### 3. Run the web app
 
 ```bash
 cd web
 cp .env.example .env.local
+
 npm install
-npm run dev            # http://localhost:3000
+npm run dev
 ```
 
-### 4. Try it
+Open:
 
-Open http://localhost:3000, upload a PDF, and watch it move through the
-pipeline. Need a sample?
+```text
+http://localhost:3000
+```
+
+---
+
+### 4. Generate a sample invoice
 
 ```bash
-cd worker && python scripts/make_sample_invoice.py sample_invoice.pdf
+cd worker
+python scripts/make_sample_invoice.py sample_invoice.pdf
 ```
 
-### Alternative: everything in Docker
+Upload the generated PDF in the web UI and watch it move through the pipeline.
+
+---
+
+### Alternative: run everything with Docker
 
 ```bash
 docker compose --profile full up --build
@@ -156,174 +210,506 @@ docker compose --profile full up --build
 
 ---
 
-## The demo artifact
+## Architecture
 
-The document detail page (`/documents/[id]`) is the headline artifact and shows,
-side by side:
+LedgerFlow is split across two deliberately separate runtime layers:
 
-1. **Original document** (rendered PDF/image)
-2. **Extracted structured JSON** with **per-field confidence**
-3. **Validation issues** (schema + business rules)
-4. **Recommendation** — category, cost type, recurring, approver, and **duplicate-risk**
-5. **Retrieved evidence** — similar past invoices, matched policies & vendor rules, approval history
-6. **Proposed action** + overall confidence
-7. **Run metrics** — provider, model, latency, tokens, estimated cost
-8. **Human decision** — approve / edit / reject
+```text
+┌────────────────────────────┐      ┌────────────────────────────┐
+│ Next.js web/API layer       │      │ Python AI worker            │
+│                            │      │                            │
+│ - upload UI                │      │ - parse documents           │
+│ - dashboard                │      │ - extract structured fields │
+│ - review workflow          │      │ - validate outputs          │
+│ - eval dashboard           │      │ - retrieve RAG evidence     │
+│                            │      │ - classify + score risk     │
+└──────────────┬─────────────┘      └──────────────┬─────────────┘
+               │                                   │
+               │ create job + store file           │ claim job
+               ▼                                   ▼
+        ┌──────────────┐                  ┌──────────────┐
+        │ Postgres     │                  │ MinIO / S3    │
+        │ + pgvector   │                  │ documents     │
+        └──────────────┘                  └──────────────┘
+               ▲                                   ▲
+               │                                   │
+               └──────────────┬────────────────────┘
+                              ▼
+                    ┌──────────────────┐
+                    │ LLM provider     │
+                    │ mock / OpenAI    │
+                    └──────────────────┘
+```
 
----
+The web app does not directly run the AI pipeline.
+The worker does not reach into the web runtime.
 
-## How extraction stays reliable
+They communicate through:
 
-The core skill on display is *not* "call an LLM" — it's making the output
-trustworthy:
-
-- **Typed** — output is validated against Pydantic models (`worker/.../schemas.py`),
-  mirrored by TypeScript types in `web/src/lib/types.ts`.
-- **Validated** — structural (Pydantic) + business rules (required fields, ISO
-  currency, positive amounts).
-- **Retryable** — invalid JSON or failed validation triggers a repair prompt;
-  the final attempt escalates to a stronger model.
-- **Confidence-scored** — a blend of model self-report, field presence, and
-  validation results decides `needs_review`.
-- **Auditable** — raw LLM output, validated data, errors, latency, tokens and
-  cost are all persisted per extraction.
-
----
-
-## How classification works (MVP 2)
-
-Given an extracted invoice, the worker:
-
-1. **Embeds** a compact invoice summary and stores it as a pgvector chunk.
-2. **Retrieves** evidence — similar past invoices (vector search), matching
-   accounting policies and vendor rules, and the vendor's approval history.
-3. **Detects duplicates** — exact (same vendor + invoice number) or near-duplicate
-   (high similarity + same amount).
-4. **Classifies** category / cost type / recurring via the LLM (or the mock),
-   grounded in the retrieved evidence.
-5. **Applies policy-as-code** for the approver (amount thresholds) — a compliance
-   control kept deterministic rather than trusted to the model.
-
-Evidence, reasoning, confidence and duplicate risk are persisted to the
-`classifications` table and surfaced in the review UI. A document is flagged for
-human review if **either** extraction or classification is unsure (low confidence,
-validation issues, or duplicate risk).
+* Postgres tables
+* object storage
+* typed shared contracts
 
 ---
 
-## Evaluation harness (MVP 3)
+## Document lifecycle
 
-A golden dataset ([worker/ledgerflow_worker/evals/dataset/golden.json](worker/ledgerflow_worker/evals/dataset/golden.json))
-of labelled invoices drives a reproducible eval that runs the full
-extract → retrieve → classify pipeline (retrieval uses an in-memory corpus, so no
-DB is required) and scores:
+```text
+pending
+→ processing
+→ extracted
+→ needs_review
+→ approved / edited / rejected
+```
 
-- field extraction accuracy (overall + per field)
-- classification accuracy (category, cost type)
-- retrieval relevance
-- hallucinated-field rate
-- needs-review precision / recall / f1
-- cost per document
-- latency per document
+Failure path:
+
+```text
+pending
+→ processing
+→ failed
+```
+
+A document enters `needs_review` when confidence is low, validation fails, duplicate risk is detected, or the classification stage is uncertain.
+
+---
+
+## Tech stack
+
+| Layer          | Choice                                              |
+| -------------- | --------------------------------------------------- |
+| Frontend / API | Next.js 14, React, Tailwind                         |
+| Product DB     | Postgres + pgvector                                 |
+| Web ORM        | Drizzle                                             |
+| AI worker      | Python                                              |
+| PDF parsing    | PyMuPDF behind a parser interface                   |
+| Validation     | Pydantic v2                                         |
+| LLM providers  | Mock, OpenAI                                        |
+| Object storage | MinIO locally, S3-compatible interface              |
+| Queue          | Postgres `jobs` table with `FOR UPDATE SKIP LOCKED` |
+| Embeddings     | Mock hashed embeddings, OpenAI embeddings           |
+| Observability  | Optional Langfuse                                   |
+| CI             | GitHub Actions                                      |
+
+---
+
+## Repository layout
+
+```text
+LedgerFlow/
+├── docker-compose.yml
+├── db/
+│   └── init.sql
+│
+├── web/
+│   └── src/
+│       ├── app/
+│       ├── components/
+│       ├── db/
+│       └── lib/
+│
+└── worker/
+    ├── scripts/
+    │   ├── make_sample_invoice.py
+    │   ├── run_evals.py
+    │   └── seed_knowledge_base.py
+    │
+    └── ledgerflow_worker/
+        ├── parsing/
+        ├── llm/
+        ├── extraction/
+        ├── embeddings/
+        ├── classification/
+        ├── evals/
+        ├── retrieval.py
+        ├── pipeline.py
+        └── main.py
+```
+
+---
+
+## Parsing strategy
+
+LedgerFlow starts with a lightweight parser on purpose.
+
+The parser’s job is not to understand accounting. Its job is to turn uploaded files into a stable intermediate representation.
+
+```text
+file bytes → pages → text / previews / metadata / warnings
+```
+
+The LLM extraction layer then turns the parsed representation into structured invoice data.
+
+Initial parser behavior:
+
+| Input                      | Behavior                                                        |
+| -------------------------- | --------------------------------------------------------------- |
+| Text-based PDF             | Extract text with PyMuPDF                                       |
+| Scanned or image-heavy PDF | Render page previews and flag low text density                  |
+| Image input                | Store image and pass through the pipeline as image-backed input |
+| Failed parse               | Persist failure details and keep the job inspectable            |
+
+The parser is behind an interface so heavier tools such as Unstructured, MinerU, Tesseract OCR, or a vision model fallback can be added later without rewriting the pipeline.
+
+---
+
+## LLM provider strategy
+
+The worker uses a provider abstraction.
+
+Current providers:
+
+| Provider | Purpose                                                   |
+| -------- | --------------------------------------------------------- |
+| `mock`   | Deterministic local development, tests, and CI            |
+| `openai` | Real structured extraction and model-based classification |
+
+Default local mode:
+
+```env
+LLM_PROVIDER=mock
+```
+
+The mock provider is intentionally useful, not decorative. It allows development of:
+
+* upload flow
+* job lifecycle
+* database writes
+* review UI
+* validation behavior
+* eval metrics
+* CI gates
+
+without token spend or network dependency.
+
+OpenAI mode is enabled through environment variables:
+
+```env
+LLM_PROVIDER=openai
+OPENAI_API_KEY=sk-...
+LLM_MODEL=gpt-5-mini
+LLM_ESCALATION_MODEL=gpt-5
+```
+
+---
+
+## Structured extraction
+
+The extraction stage turns parsed document content into typed invoice data.
+
+Example target shape:
+
+```json
+{
+  "vendor": "Acme Cloud Services",
+  "invoice_number": "INV-2026-0042",
+  "issue_date": "2026-07-01",
+  "due_date": "2026-07-31",
+  "currency": "EUR",
+  "subtotal": 1000.0,
+  "tax": 180.0,
+  "total": 1180.0,
+  "confidence": 0.82
+}
+```
+
+Extraction is treated as unreliable until proven otherwise.
+
+The worker stores:
+
+* raw model output
+* validated structured data
+* validation errors
+* confidence score
+* model/provider metadata
+* latency
+* token usage
+* estimated cost
+
+---
+
+## Reliability model
+
+The core skill in this repo is not calling an LLM. It is constraining, validating, measuring, and reviewing its output.
+
+LedgerFlow applies reliability at several layers:
+
+| Layer              | Mechanism                                                    |
+| ------------------ | ------------------------------------------------------------ |
+| Type safety        | Pydantic models in the worker                                |
+| Runtime validation | Required fields, positive amounts, ISO currency, date checks |
+| Repair loop        | Invalid output can trigger a retry / repair attempt          |
+| Escalation         | Final retry can use a stronger model                         |
+| Confidence scoring | Field presence + validation + model confidence               |
+| Human review       | Low confidence or risky documents are not auto-finalized     |
+| Auditability       | Raw output, errors, metrics, and decisions are persisted     |
+| Regression checks  | Eval harness can fail CI on degraded metrics                 |
+
+---
+
+## RAG classification
+
+After extraction, the worker retrieves evidence before recommending an accounting action.
+
+Evidence sources include:
+
+* similar historical invoices
+* vendor rules
+* accounting policies
+* approval history
+* duplicate candidates
+
+The classification stage produces:
+
+* category
+* cost type
+* recurring/non-recurring signal
+* suggested approver
+* duplicate-risk score
+* reasoning summary
+* confidence score
+
+Deterministic policy rules, such as approval thresholds, are kept as code. They are not delegated blindly to the model.
+
+---
+
+## Evaluation harness
+
+LedgerFlow includes a golden dataset:
+
+```text
+worker/ledgerflow_worker/evals/dataset/golden.json
+```
+
+The eval runner executes the extraction → retrieval → classification flow and scores:
+
+* field extraction accuracy
+* per-field accuracy
+* classification accuracy
+* retrieval relevance
+* hallucinated-field rate
+* `needs_review` precision
+* `needs_review` recall
+* `needs_review` F1
+* cost per document
+* latency per document
+
+Run offline evals:
 
 ```bash
 cd worker
-python scripts/run_evals.py --label mock-baseline           # print a summary
-python scripts/run_evals.py --label mock-baseline --persist  # save to Postgres
-python scripts/run_evals.py --provider openai --model gpt-5-mini --label gpt5mini --persist
+python scripts/run_evals.py --label mock-baseline
 ```
 
-Persisted runs appear on the **/evals** dashboard, which compares runs and
-highlights regressions (▲/▼ coloured by whether each metric improved vs the
-previous run). This is how you'd catch a prompt or model change that quietly
-degrades accuracy or inflates cost.
-
-> The deterministic mock baseline is intentionally honest: it over-flags for
-> review (high recall, lower precision) because heuristic extraction confidence
-> sits below the review threshold — exactly the kind of gap an eval harness is
-> meant to surface.
-
----
-
-## Testing
+Persist an eval run:
 
 ```bash
-cd worker
-pip install -r requirements.txt      # includes pytest
-pytest
+python scripts/run_evals.py --label mock-baseline --persist
 ```
 
-The test suite (schemas, confidence scoring, end-to-end extraction, embeddings,
-classification, retrieval logic, and eval metrics) runs fully offline via the
-deterministic mock provider — no API key or network required.
+Run with OpenAI:
+
+```bash
+python scripts/run_evals.py \
+  --provider openai \
+  --model gpt-5-mini \
+  --label gpt5mini \
+  --persist
+```
+
+Persisted runs appear in the `/evals` dashboard.
+
+The point of the eval harness is to catch regressions that are otherwise easy to miss:
+
+```text
+prompt change
+→ slightly worse extraction
+→ more hallucinated fields
+→ higher cost
+→ CI or dashboard catches it
+```
 
 ---
 
-## Observability (Langfuse)
+## Observability
 
-The worker emits optional [Langfuse](https://langfuse.com) traces for every
-document, structured as:
+Langfuse tracing is optional and off by default.
 
+When enabled, each document run is traced as:
+
+```text
+process_document
+├── parse
+├── extraction
+│   ├── model
+│   ├── tokens
+│   ├── cost
+│   └── confidence
+└── classification
+    ├── model
+    ├── tokens
+    ├── cost
+    └── category
 ```
-process_document (trace)
-  ├─ parse            (span)
-  ├─ extraction       (generation: model, tokens, cost, confidence)
-  └─ classification   (generation: model, tokens, cost, category)
-  + scores: extraction_confidence, classification_confidence, needs_review
-```
 
-Tracing is **off by default** and fully self-guarding — if the keys are unset or
-the SDK is missing, the pipeline runs unchanged (a no-op tracer). To enable it:
+Scores can include:
+
+* extraction confidence
+* classification confidence
+* review requirement
+* latency
+* estimated cost
+
+Enable Langfuse:
 
 ```bash
 cd worker
 pip install -e ".[observability]"
-# in worker/.env
+```
+
+Then set:
+
+```env
 LANGFUSE_PUBLIC_KEY=pk-...
 LANGFUSE_SECRET_KEY=sk-...
 LANGFUSE_HOST=https://cloud.langfuse.com
 ```
 
-This gives you per-document latency, token usage, cost, and prompt/model
-attribution in the Langfuse UI — complementing the offline eval harness.
+If Langfuse keys are missing or the SDK is not installed, tracing becomes a no-op and the pipeline continues normally.
+
+---
+
+## Testing
+
+Worker tests run fully offline:
+
+```bash
+cd worker
+pip install -r requirements.txt
+pytest
+```
+
+Covered areas include:
+
+* schema validation
+* confidence scoring
+* extraction flow
+* embedding providers
+* classification logic
+* retrieval logic
+* eval metrics
 
 ---
 
 ## Continuous integration
 
-[.github/workflows/ci.yml](.github/workflows/ci.yml) runs on every push / PR:
+GitHub Actions runs on push and pull request.
 
-- **worker** — installs deps, runs `pytest`, then runs the eval harness as a
-  **regression gate** (`run_evals.py --min-field-accuracy 0.9
-  --min-retrieval-relevance 0.9 --max-hallucination-rate 0.1`). A prompt/model
-  change that degrades accuracy or inflates hallucinations fails the build.
-- **web** — installs deps and runs `npm run typecheck`.
+CI checks:
 
----
+| Area   | Check                    |
+| ------ | ------------------------ |
+| Worker | Install dependencies     |
+| Worker | Run `pytest`             |
+| Worker | Run eval regression gate |
+| Web    | Install dependencies     |
+| Web    | Run typecheck            |
 
-## Roadmap
+Eval gate example:
 
-- **MVP 1 (done):** upload → parse → typed extraction → confidence/validation → human review.
-- **MVP 2 (done):** RAG over vendor history & policies (pgvector) → category, cost type, approver, and duplicate-risk suggestions, with retrieved evidence shown in the UI.
-- **MVP 3 (done):** eval harness + dashboard — a golden dataset scoring field accuracy, classification accuracy, retrieval relevance, hallucinated-field rate, review precision, cost and latency, with run-over-run regression comparison.
+```bash
+python scripts/run_evals.py \
+  --min-field-accuracy 0.9 \
+  --min-retrieval-relevance 0.9 \
+  --max-hallucination-rate 0.1
+```
+
+A prompt, parser, or model-routing change that degrades key metrics should fail the build.
 
 ---
 
 ## Configuration reference
 
-| Variable                          | Where          | Default                         | Notes                                  |
-| --------------------------------- | -------------- | ------------------------------- | -------------------------------------- |
-| `DATABASE_URL`                    | web + worker   | local Postgres                  | connection string                      |
-| `S3_ENDPOINT` / `S3_*`            | web + worker   | MinIO defaults                  | object storage                         |
-| `LLM_PROVIDER`                    | worker         | `mock`                          | `mock` \| `openai`                     |
-| `OPENAI_API_KEY`                  | worker         | —                               | required when provider is `openai`     |
-| `LLM_MODEL`                       | worker         | `gpt-5-mini`                    | primary extraction model               |
-| `LLM_ESCALATION_MODEL`            | worker         | `gpt-5`                         | used on the final retry                |
-| `LLM_CLASSIFIER_MODEL`            | worker         | `gpt-5-nano`                    | reserved for MVP 2 classification      |
-| `EXTRACTION_CONFIDENCE_THRESHOLD` | worker         | `0.75`                          | below this → `needs_review`            |
-| `WORKER_MAX_ATTEMPTS`             | worker         | `3`                             | extraction + job retries               |
-| `EMBEDDING_PROVIDER`              | worker         | follows `LLM_PROVIDER`          | `mock` \| `openai`                     |
-| `EMBEDDING_MODEL`                 | worker         | `text-embedding-3-small`        | 1536-dim                               |
-| `ENABLE_CLASSIFICATION`           | worker         | `true`                          | toggle the MVP 2 RAG stage             |
-| `RETRIEVAL_TOP_K`                 | worker         | `5`                             | neighbours retrieved per query         |
-| `CLASSIFICATION_CONFIDENCE_THRESHOLD` | worker    | `0.7`                           | below this → `needs_review`            |
+| Variable                              |      Used by | Default                      | Notes                                 |
+| ------------------------------------- | -----------: | ---------------------------- | ------------------------------------- |
+| `DATABASE_URL`                        | web + worker | local Postgres               | Main database connection string       |
+| `S3_ENDPOINT`                         | web + worker | MinIO                        | S3-compatible object storage endpoint |
+| `S3_ACCESS_KEY_ID`                    | web + worker | MinIO default                | Object storage access key             |
+| `S3_SECRET_ACCESS_KEY`                | web + worker | MinIO default                | Object storage secret                 |
+| `S3_BUCKET`                           | web + worker | local bucket                 | Document storage bucket               |
+| `LLM_PROVIDER`                        |       worker | `mock`                       | `mock` or `openai`                    |
+| `OPENAI_API_KEY`                      |       worker | —                            | Required when `LLM_PROVIDER=openai`   |
+| `LLM_MODEL`                           |       worker | `gpt-5-mini`                 | Primary extraction model              |
+| `LLM_ESCALATION_MODEL`                |       worker | `gpt-5`                      | Used on final retry                   |
+| `LLM_CLASSIFIER_MODEL`                |       worker | `gpt-5-nano`                 | Classification model                  |
+| `EXTRACTION_CONFIDENCE_THRESHOLD`     |       worker | `0.75`                       | Below this → `needs_review`           |
+| `WORKER_MAX_ATTEMPTS`                 |       worker | `3`                          | Job and extraction retry limit        |
+| `EMBEDDING_PROVIDER`                  |       worker | follows `LLM_PROVIDER`       | `mock` or `openai`                    |
+| `EMBEDDING_MODEL`                     |       worker | `text-embedding-3-small`     | OpenAI embedding model                |
+| `ENABLE_CLASSIFICATION`               |       worker | `true`                       | Toggle RAG classification stage       |
+| `RETRIEVAL_TOP_K`                     |       worker | `5`                          | Number of neighbours retrieved        |
+| `CLASSIFICATION_CONFIDENCE_THRESHOLD` |       worker | `0.7`                        | Below this → `needs_review`           |
+| `LANGFUSE_PUBLIC_KEY`                 |       worker | —                            | Optional tracing                      |
+| `LANGFUSE_SECRET_KEY`                 |       worker | —                            | Optional tracing                      |
+| `LANGFUSE_HOST`                       |       worker | `https://cloud.langfuse.com` | Optional tracing host                 |
+
+---
+
+## Roadmap
+
+Implemented:
+
+* [x] Upload → parse → structured extraction
+* [x] Typed validation and confidence scoring
+* [x] Human review flow
+* [x] Mock LLM provider
+* [x] OpenAI provider
+* [x] RAG classification over policies, vendors, and historical invoices
+* [x] Duplicate-risk detection
+* [x] Eval harness
+* [x] Eval dashboard
+* [x] Optional Langfuse tracing
+* [x] CI checks and eval regression gate
+
+Next improvements:
+
+* [ ] Add screenshot/GIF walkthrough to the README
+* [ ] Add replay/cassette LLM provider for recorded deterministic model runs
+* [ ] Add vision fallback for scanned invoices and image-only receipts
+* [ ] Add pdfplumber or table-specific parser for line-item extraction
+* [ ] Add Unstructured or MinerU parser behind the existing parser interface
+* [ ] Add richer prompt/model comparison views
+* [ ] Add Terraform or Kubernetes deployment option
+* [ ] Add authentication and multi-tenant workspace boundaries
+
+---
+
+## Known limitations
+
+LedgerFlow is a portfolio system, not production accounting software.
+
+Current limitations:
+
+* It does not post entries into a real ERP.
+* It does not replace accountant approval.
+* It does not guarantee OCR quality for scanned documents.
+* Line-item extraction is intentionally not the first optimization target.
+* The mock provider is deterministic and useful for development, but it is not a substitute for real model evaluation.
+
+Those constraints are intentional. The project focuses on the production mechanics around AI systems: typed contracts, validation, retrieval grounding, human review, evals, and observability.
+
+---
+
+## Reviewer path
+
+For a quick review of the repo:
+
+1. Read this README.
+2. Run the local mock flow.
+3. Generate and upload a sample invoice.
+4. Open the document detail page.
+5. Inspect the extracted JSON, retrieved evidence, recommendation, confidence, and review controls.
+6. Run the eval harness.
+7. Check how CI gates model/prompt regressions.
+
+The intended signal: this is not a chatbot demo. It is a small but production-shaped AI document workflow.
